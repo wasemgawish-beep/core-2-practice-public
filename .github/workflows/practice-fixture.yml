@@ -1,0 +1,49 @@
+name: CORE practice checks
+
+on:
+  push:
+    branches:
+      - practice/ci-bootstrap
+  pull_request:
+    branches:
+      - main
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  practice-fixture-check:
+    name: practice-fixture-check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Require an in-repository practice change
+        env:
+          SOURCE_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+        run: test "$SOURCE_REPOSITORY" = "$GITHUB_REPOSITORY"
+      - name: Check out the exact revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check synthetic fixture routing
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          fixture = json.loads(Path("practice/fictional-routing.json").read_text())
+          cases = [
+              ("SMOKE-01", "TILE-RED", "box-a"),
+              ("SMOKE-02", "TILE-BLUE", "box-b"),
+              ("SMOKE-03", "TILE-UNKNOWN", "hold"),
+          ]
+          for case_id, tile, expected in cases:
+              actual = fixture["routing"].get(tile, fixture["fallback"])
+              if actual != expected:
+                  raise SystemExit(f"{case_id} failed: expected {expected}, got {actual}")
+              print(f"{case_id} passed")
+          PY
