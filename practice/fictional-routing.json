@@ -1,0 +1,7 @@
+{
+  "routing": {
+    "TILE-RED": "box-a",
+    "TILE-BLUE": "box-b"
+  },
+  "fallback": "hold"
+}
